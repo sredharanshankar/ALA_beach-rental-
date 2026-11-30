@@ -1,7 +1,7 @@
 import {
     Store, beaches, items, findItem, money, bookingStatus, rentalTotal,
     returnCode, normalizeCode, isOpen, paymentMethods,
-} from "./store.mjs?v=2";
+} from "./store.mjs?v=3";
 
 const store = new Store();
 const $ = selector => document.querySelector(selector);
@@ -168,7 +168,7 @@ function checkout(item) {
         '<div class="flow">' + select("Payment method", "method", paymentMethods, state.method) +
         (state.method === "UPI" && store.upis.length ? '<p class="quiet-text">Saved UPI ID · ' + e(store.upis[0]) + '</p>' : '') +
         action(state.method === "Cash at station" ? "Reserve gear" : "Proceed to pay", "reserve-prompt", "primary", item.id) +
-        '<p class="quiet-text">Demo checkout. Payments and bookings are recorded in this browser.</p></div>') + '</div>';
+        '<p class="quiet-text">Demo checkout. Payments and bookings are saved to your account.</p></div>') + '</div>';
 }
 
 function qr(code) {
@@ -248,7 +248,7 @@ function operatorDesk() {
             (verified.status === "returnRequested" ? action("Confirm gear return", "handover", "primary", returnCode(verified)) : ""), "mint-panel");
     }
     const history = store.bookings.length ? store.bookings.map(booking => row("#" + booking.id + " · " +
-        findItem(booking.itemId).name, bookingStatus(booking))).join("") : '<p>No bookings in this browser profile.</p>';
+        findItem(booking.itemId).name, bookingStatus(booking))).join("") : '<p>No bookings in this profile.</p>';
     return '<div class="shell page narrow">' + sectionTitle("Operator desk", "Verify codes to hand over equipment and receive returns.") +
         panel('<form class="flow" data-form="operator">' + field("Booking or return code", "code", "text", "ALA-408", 'autocapitalize="characters"') +
         '<p class="form-error" role="alert" hidden></p>' + submit("Verify code") +
@@ -290,7 +290,7 @@ function help() {
 function guideReply(question) {
     const value = question.toLowerCase();
     if (/refund|cancel/.test(value)) return "Open Payments to request a refund or cancel an uncollected booking.";
-    if (/price|pay|card|upi|cash/.test(value)) return "Hourly prices start at ₹70 for a mat. Checkout has demo options for UPI, card, and cash at the station.";
+    if (/price|pay|card|upi|cash/.test(value)) return "Hourly prices start at ₹60 for a mat. Checkout has demo options for UPI, card, and cash at the station.";
     if (/extend|longer/.test(value)) return "Open My rentals, choose Extend rental, and confirm the extra time and price.";
     if (/return/.test(value)) return "Open My rentals to see your return code and request the return. Show that code at the same station.";
     if (/pick|collect|station|code/.test(value)) return "Show the pickup code from My rentals at the ALA station on your booking.";
@@ -326,7 +326,7 @@ function auth(current) {
             '<p class="form-error" role="alert" hidden></p>' + submit(signup ? "Verify mobile number" : "Log in") + '</form>') +
         '<div class="auth-actions">' + (current === "login" ? link("Log in with mobile", "mobile-login", "outline") +
             link("Create an account", "signup", "outline") : link("Back to log in", "login", "outline")) +
-        '</div><p class="quiet-text">Your ALA account is stored in this browser. Use a password you don’t use elsewhere.</p></div>';
+        '</div><p class="quiet-text">Your ALA account is saved in the database so you can log back in anytime.</p></div>';
 }
 
 function profile() {
@@ -418,7 +418,7 @@ function ask(question) {
     main.querySelector(".chat-thread")?.scrollTo(0, 100000);
 }
 
-function processAction(operation, value) {
+async function processAction(operation, value) {
     if (operation === "close") {
         modal.close();
         return;
@@ -430,7 +430,7 @@ function processAction(operation, value) {
     const [, id] = route().split("/");
     switch (operation) {
         case "sign-out":
-            store.signOut();
+            await store.signOut();
             state.verified = "";
             state.operatorInput = "";
             state.messages = [];
@@ -457,7 +457,7 @@ function processAction(operation, value) {
             break;
         }
         case "reserve": {
-            const booking = store.reserve({beach:state.beach, itemId:value, quantity:state.quantity, hours:state.hours, method:state.method});
+            const booking = await store.reserve({beach:state.beach, itemId:value, quantity:state.quantity, hours:state.hours, method:state.method});
             modal.close();
             navigate("booking/" + booking.id);
             break;
@@ -466,7 +466,7 @@ function processAction(operation, value) {
             confirmAction("Request return?", "Present your return code to the operator when you hand over the gear.", "Request return", "request-return", value);
             break;
         case "request-return":
-            store.requestReturn(value);
+            await store.requestReturn(value);
             modal.close();
             render();
             notify("Return requested.");
@@ -497,8 +497,8 @@ function processAction(operation, value) {
         }
         case "pickup":
         case "return-gear":
-            if (operation === "pickup") store.pickup(value);
-            else store.confirmReturn(value);
+            if (operation === "pickup") await store.pickup(value);
+            else await store.confirmReturn(value);
             modal.close();
             render();
             notify(operation === "pickup" ? "Gear handover recorded." : "Gear return recorded.");
@@ -510,7 +510,7 @@ function processAction(operation, value) {
                 (value ? action("Remove UPI ID", "remove-upi", "quiet", value) : "") + '</form>');
             break;
         case "remove-upi":
-            store.removeUpi(value);
+            await store.removeUpi(value);
             modal.close();
             render();
             notify("UPI ID removed.");
@@ -534,7 +534,7 @@ function processAction(operation, value) {
             break;
         }
         case "refund":
-            store.refund(value);
+            await store.refund(value);
             modal.close();
             render();
             notify("Updated in Recent transactions.");
@@ -615,25 +615,25 @@ async function processForm(form) {
         }
         case "operator": verify(values.code); break;
         case "extend":
-            store.extend(form.dataset.id, Number(values.extension), values.extensionMethod);
+            await store.extend(form.dataset.id, Number(values.extension), values.extensionMethod);
             modal.close();
             render();
             notify("Rental extended.");
             break;
         case "upi":
-            store.changeUpi(values.upi, form.dataset.id);
+            await store.changeUpi(values.upi, form.dataset.id);
             modal.close();
             render();
             notify("Payment method saved.");
             break;
         case "review":
-            store.saveReview(Number(values.rating), values.message);
+            await store.saveReview(Number(values.rating), values.message);
             form.reset();
             header(route());
             notify("Thanks for your review.");
             break;
         case "issue":
-            store.reportIssue(values.kind, values.message);
+            await store.reportIssue(values.kind, values.message);
             modal.close();
             render();
             notify("Issue report saved.");
@@ -643,7 +643,7 @@ async function processForm(form) {
     }
 }
 
-document.addEventListener("click", event => {
+document.addEventListener("click", async event => {
     if (event.target.closest(".skip")) {
         event.preventDefault();
         main.focus();
@@ -651,12 +651,15 @@ document.addEventListener("click", event => {
     }
     const button = event.target.closest("button[data-action]");
     if (!button) return;
+    button.disabled = true;
     try {
-        processAction(button.dataset.action, button.dataset.value || "");
+        await processAction(button.dataset.action, button.dataset.value || "");
     } catch (error) {
         const form = document.querySelector('[data-form="operator"]');
         if (button.dataset.action === "fill-code") formError(form, error.message);
         else notify(error.message);
+    } finally {
+        if (button.isConnected && button.dataset.action !== "step") button.disabled = false;
     }
 });
 
@@ -708,7 +711,6 @@ window.addEventListener("hashchange", () => {
     previousRoute = route();
     render({changed:true});
 });
-window.addEventListener("storage", () => render());
 modal.addEventListener("close", () => { state.pendingAccount = null; });
 
 setInterval(() => {
@@ -717,4 +719,9 @@ setInterval(() => {
     if (current && label) label.textContent = "Active · " + countdown(current);
 }, 30000);
 
+try {
+    await store.init();
+} catch (error) {
+    notify(error.message);
+}
 render({changed:route() === "gear"});
