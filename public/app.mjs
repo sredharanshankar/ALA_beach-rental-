@@ -1,7 +1,7 @@
 import {
     Store, beaches, items, findItem, money, bookingStatus, rentalTotal,
     returnCode, normalizeCode, isOpen, paymentMethods,
-} from "./store.mjs?v=3";
+} from "./store.mjs?v=4";
 
 const store = new Store();
 const $ = selector => document.querySelector(selector);
@@ -290,7 +290,7 @@ function help() {
 function guideReply(question) {
     const value = question.toLowerCase();
     if (/refund|cancel/.test(value)) return "Open Payments to request a refund or cancel an uncollected booking.";
-    if (/price|pay|card|upi|cash/.test(value)) return "Hourly prices start at ₹60 for a mat. Checkout has demo options for UPI, card, and cash at the station.";
+    if (/price|pay|card|upi|cash/.test(value)) return "Hourly prices start at ₹30 for a mat. Checkout has demo options for UPI, card, and cash at the station.";
     if (/extend|longer/.test(value)) return "Open My rentals, choose Extend rental, and confirm the extra time and price.";
     if (/return/.test(value)) return "Open My rentals to see your return code and request the return. Show that code at the same station.";
     if (/pick|collect|station|code/.test(value)) return "Show the pickup code from My rentals at the ALA station on your booking.";

@@ -13,7 +13,8 @@ import * as phoneLogin from "../api/auth/phone-login.mjs";
 import * as logout from "../api/auth/logout.mjs";
 import * as bookings from "../api/bookings.mjs";
 import * as account from "../api/account.mjs";
-import { Store, rentalTotal } from "../public/store.mjs";
+import { Store, items as storeItems, rentalTotal } from "../public/store.mjs";
+import { items as catalogItems } from "../lib/catalog.mjs";
 
 const routeMap = new Map([
     ["/api/health", health],
@@ -103,7 +104,11 @@ test("Store + API + database persist signup, page refresh, logout, re-login, and
     await storeLoggedOutRefresh.signIn("user@example.com", "secret123");
     assert.equal(storeLoggedOutRefresh.profile.email, "user@example.com");
 
-    // 6. Verify reduced pricing and full booking lifecycle
+    // 6. Verify finalized pricing and full booking lifecycle
+    const expectedRates = { chair: 50, umbrella: 65, mat: 30, regular: 75, medium: 120, large: 260 };
+    assert.deepEqual(Object.fromEntries(storeItems.map(i => [i.id, i.rate])), expectedRates);
+    assert.deepEqual(Object.fromEntries(catalogItems.map(i => [i.id, i.rate])), expectedRates);
+
     const booking = await storeLoggedOutRefresh.reserve({
         beach: "Besant Nagar Beach",
         itemId: "chair",
@@ -112,16 +117,16 @@ test("Store + API + database persist signup, page refresh, logout, re-login, and
         method: "Cash at station",
     });
     assert.equal(booking.id, "ALA-408");
-    assert.equal(rentalTotal(booking), 260); // 65 * 2 * 2
+    assert.equal(rentalTotal(booking), 200); // 50 * 2 * 2
     assert.equal(storeLoggedOutRefresh.available("Besant Nagar Beach", "chair"), 18);
 
     await storeLoggedOutRefresh.pickup("ALA-408");
     assert.equal(storeLoggedOutRefresh.current.status, "active");
-    assert.equal(storeLoggedOutRefresh.current.paid, 260);
+    assert.equal(storeLoggedOutRefresh.current.paid, 200);
 
     await storeLoggedOutRefresh.extend("ALA-408", 1, "UPI");
     assert.equal(storeLoggedOutRefresh.current.hours, 3);
-    assert.equal(storeLoggedOutRefresh.current.paid, 390);
+    assert.equal(storeLoggedOutRefresh.current.paid, 300);
 
     await storeLoggedOutRefresh.requestReturn("ALA-408");
     await storeLoggedOutRefresh.confirmReturn("ALA-R408");
